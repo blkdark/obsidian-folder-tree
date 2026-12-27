@@ -22,10 +22,7 @@ function normalizeRootMode(value: unknown): RootFolderMode {
 }
 
 function normalizeEditorMode(value: unknown): EditorMode {
-	if (value === "text" || value === "preview") {
-		return value;
-	}
-	return "visual";
+	return value === "preview" ? "preview" : "visual";
 }
 
 export default class FolderTreePlugin extends Plugin {

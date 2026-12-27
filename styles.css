@@ -175,8 +175,18 @@
 	flex-wrap: wrap;
 }
 
-.ftt-tree-row:hover {
+.ftt-tree-row:hover,
+.ftt-tree-row.is-selected {
 	background-color: var(--background-modifier-hover);
+}
+
+.ftt-node-icon-btn {
+	color: var(--text-muted);
+	flex-shrink: 0;
+}
+
+.ftt-node-icon-btn.is-missing {
+	color: var(--text-error);
 }
 
 .ftt-chevron-spacer {
@@ -222,26 +232,33 @@
 	white-space: nowrap;
 }
 
-.ftt-source-chip {
-	font-size: 0.7rem;
-	font-family: var(--font-monospace);
-	color: var(--text-muted);
+.ftt-source-panel {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+	margin-left: 2.2rem;
+	margin-bottom: 0.25rem;
+	padding: 0.35rem 0.55rem;
+	border-radius: 5px;
 	background-color: var(--background-secondary);
 	border: 1px solid var(--background-modifier-border);
-	border-radius: 4px;
-	padding: 0.1rem 0.4rem;
-	height: auto;
-	max-width: 240px;
+}
+
+.ftt-source-path {
+	font-size: var(--font-ui-smaller);
+	font-family: var(--font-monospace);
+	color: var(--text-muted);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	cursor: pointer;
-	box-shadow: none;
+	flex: 1 1 160px;
+	min-width: 0;
 }
 
-.ftt-source-chip.is-missing {
+.ftt-source-path.is-missing {
 	color: var(--text-error);
-	border-color: var(--text-error);
 }
 
 .ftt-row-actions {
@@ -300,45 +317,11 @@
 	flex-shrink: 0;
 }
 
-/* Text mode editor */
-.ftt-text-hint {
-	margin: 0;
-	font-size: var(--font-ui-smaller);
-	color: var(--text-muted);
-	line-height: 1.45;
-}
-
-.ftt-card-body {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-	gap: 0.75rem;
-}
-
-.ftt-col {
-	display: flex;
-	flex-direction: column;
-	gap: 0.35rem;
-}
-
-.ftt-col-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.5rem;
-	min-height: 24px;
-	flex-wrap: wrap;
-}
-
+/* Preview & labels */
 .ftt-col-label {
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
 	font-weight: 500;
-}
-
-.ftt-insert-bar {
-	display: flex;
-	gap: 0.35rem;
-	flex-wrap: wrap;
 }
 
 .ftt-mini-btn {
@@ -346,20 +329,6 @@
 	padding: 0.15rem 0.5rem;
 	height: auto;
 	line-height: 1.4;
-}
-
-.ftt-tree-input {
-	width: 100%;
-	min-height: 170px;
-	resize: vertical;
-	font-family: var(--font-monospace);
-	font-size: var(--font-ui-small);
-	line-height: 1.5;
-	tab-size: 4;
-	background-color: var(--background-primary);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
-	padding: 0.6rem 0.75rem;
 }
 
 .ftt-preview {

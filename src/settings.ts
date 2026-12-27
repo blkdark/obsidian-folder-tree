@@ -141,71 +141,6 @@ function formatCountsBadge(folders: number, files: number): string {
 	return parts.join(" · ");
 }
 
-/**
- * Inserts a new line inside `textarea` respecting indentation at the cursor position.
- */
-function insertLineAtCursor(
-	textarea: HTMLTextAreaElement,
-	lineContent: string,
-	highlightSubstring?: string
-): void {
-	const value = textarea.value;
-	const cursorPos = textarea.selectionStart ?? value.length;
-	const lineStart = value.lastIndexOf("\n", cursorPos - 1) + 1;
-	const lineEndIdx = value.indexOf("\n", cursorPos);
-	const lineEnd = lineEndIdx === -1 ? value.length : lineEndIdx;
-	const currentLine = value.slice(lineStart, lineEnd);
-
-	const indentMatch = currentLine.match(/^([ \t]*)/);
-	const currentIndent = indentMatch ? indentMatch[1] : "";
-
-	if (currentLine.trim().length === 0) {
-		const insertText = `${currentIndent}${lineContent}`;
-		textarea.value = value.slice(0, lineStart) + insertText + value.slice(lineEnd);
-		if (highlightSubstring) {
-			const idx = insertText.indexOf(highlightSubstring);
-			if (idx >= 0) {
-				textarea.selectionStart = lineStart + idx;
-				textarea.selectionEnd = lineStart + idx + highlightSubstring.length;
-				textarea.focus();
-				return;
-			}
-		}
-		textarea.selectionStart = textarea.selectionEnd = lineStart + insertText.length;
-		textarea.focus();
-		return;
-	}
-
-	const isCurrentFile =
-		/\[\[.+?\]\]/.test(currentLine) ||
-		/^[ \t]*[-*+]?[ \t]*(?:file|archivo)\s*:/i.test(currentLine);
-	const prefix = isCurrentFile ? currentIndent : `${currentIndent}  `;
-	const insertText = `\n${prefix}${lineContent}`;
-	textarea.value = value.slice(0, lineEnd) + insertText + value.slice(lineEnd);
-
-	if (highlightSubstring) {
-		const idx = insertText.indexOf(highlightSubstring);
-		if (idx >= 0) {
-			textarea.selectionStart = lineEnd + idx;
-			textarea.selectionEnd = lineEnd + idx + highlightSubstring.length;
-			textarea.focus();
-			return;
-		}
-	}
-
-	textarea.selectionStart = textarea.selectionEnd = lineEnd + insertText.length;
-	textarea.focus();
-}
-
-const TEXT_SYNTAX_EXAMPLE = `FolderA
-  - FolderB
-    - FolderE
-    - notes.md
-    - [[Templates/Guide.pdf]]
-    - [[Templates/Class.md|Class 01.md]]
-  - file: summary.txt
-  - FolderC`;
-
 export class FolderTreeSettingTab extends PluginSettingTab {
 	plugin: FolderTreePlugin;
 
@@ -242,7 +177,7 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("Templates")
-			.setDesc("Use the visual builder buttons or switch any template to Text mode.")
+			.setDesc("Use the buttons to build your folder tree and switch to Preview to inspect it.")
 			.addButton((button) =>
 				button
 					.setButtonText("Add template")
@@ -283,17 +218,15 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 	): void {
 		const card = parentEl.createDiv({ cls: "ftt-template-card" });
 
-		let editorMode: EditorMode =
-			template.editorMode === "text" || template.editorMode === "preview"
-				? template.editorMode
-				: "visual";
-		let visualNodes: VisualNode[] = toVisualNodes(parseFolderTree(template.definition).roots);
+		let editorMode: EditorMode = template.editorMode === "preview" ? "preview" : "visual";
+		const visualNodes: VisualNode[] = toVisualNodes(parseFolderTree(template.definition).roots);
 		let pendingFocusNodeId: string | null = null;
+		let selectedSourceNodeId: string | null = null;
 
 		const sourceExists = (sourcePath: string): boolean =>
 			resolveVaultSourceFile(this.app, sourcePath) !== null;
 
-		// Header row: name + badge + mode toggle + duplicate/delete
+		// Header row: name + badge + mode toggle (Visual | Preview) + duplicate/delete
 		const header = card.createDiv({ cls: "ftt-card-header" });
 
 		const nameInput = header.createEl("input", {
@@ -313,11 +246,6 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 			cls: "ftt-mode-btn",
 			text: "Visual",
 			attr: { type: "button", title: "Edit using buttons" },
-		});
-		const textModeBtn = modeSwitch.createEl("button", {
-			cls: "ftt-mode-btn",
-			text: "Text",
-			attr: { type: "button", title: "Edit as indented text" },
 		});
 		const previewModeBtn = modeSwitch.createEl("button", {
 			cls: "ftt-mode-btn",
@@ -367,13 +295,12 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 			}
 		}
 
-		// Main editor container (switches between Visual and Text)
+		// Main editor container (switches between Visual and Preview)
 		const editorContainer = card.createDiv({ cls: "ftt-editor-container" });
 		const warningsEl = card.createDiv({ cls: "ftt-warnings" });
 
 		const updateModeButtons = () => {
 			visualModeBtn.toggleClass("is-active", editorMode === "visual");
-			textModeBtn.toggleClass("is-active", editorMode === "text");
 			previewModeBtn.toggleClass("is-active", editorMode === "preview");
 		};
 
@@ -434,6 +361,7 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 				};
 				visualNodes.push(node);
 				pendingFocusNodeId = node.id;
+				selectedSourceNodeId = null;
 				persistVisualNodes();
 				renderVisualEditor();
 			});
@@ -454,6 +382,7 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 				};
 				visualNodes.push(node);
 				pendingFocusNodeId = node.id;
+				selectedSourceNodeId = null;
 				persistVisualNodes();
 				renderVisualEditor();
 			});
@@ -475,6 +404,7 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 						collapsed: false,
 					};
 					visualNodes.push(node);
+					selectedSourceNodeId = node.id;
 					persistVisualNodes();
 					renderVisualEditor();
 				}).open();
@@ -491,6 +421,32 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 				return;
 			}
 
+			const toggleSourcePanel = (nodeId: string, showIfClosed?: boolean) => {
+				if (showIfClosed) {
+					if (selectedSourceNodeId === nodeId) {
+						return;
+					}
+					selectedSourceNodeId = nodeId;
+				} else {
+					selectedSourceNodeId = selectedSourceNodeId === nodeId ? null : nodeId;
+				}
+				renderVisualEditor();
+			};
+
+			const openSourcePickerForNode = (node: VisualNode) => {
+				new VaultFileSuggestModal(this.app, (file) => {
+					const prevBase = getPathBasename(node.sourcePath ?? "");
+					node.sourcePath = file.path;
+					if (!node.name.trim() || node.name.trim() === prevBase) {
+						node.name = file.name;
+						node.alias = undefined;
+					}
+					selectedSourceNodeId = node.id;
+					persistVisualNodes();
+					renderVisualEditor();
+				}).open();
+			};
+
 			const renderNodeList = (
 				list: VisualNode[],
 				parentContainer: HTMLElement,
@@ -499,7 +455,11 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 			) => {
 				list.forEach((node, idx) => {
 					const itemEl = parentContainer.createDiv({ cls: "ftt-tree-item" });
-					const rowEl = itemEl.createDiv({ cls: `ftt-tree-row is-${node.kind}` });
+					const isSourceOpen =
+						node.kind === "copy-file" && selectedSourceNodeId === node.id;
+					const rowEl = itemEl.createDiv({
+						cls: `ftt-tree-row is-${node.kind}${isSourceOpen ? " is-selected" : ""}`,
+					});
 
 					// Collapse toggle for folders with children
 					if (node.kind === "folder" && node.children.length > 0) {
@@ -517,14 +477,29 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 						rowEl.createSpan({ cls: "ftt-chevron-spacer" });
 					}
 
-					// Node type icon
-					const iconEl = rowEl.createSpan({ cls: `ftt-node-icon is-${node.kind}` });
-					if (node.kind === "folder") {
-						setIcon(iconEl, "folder");
-					} else if (node.kind === "blank-file") {
-						setIcon(iconEl, "file");
+					const src = node.sourcePath ?? "";
+					const isSourceMissing =
+						node.kind === "copy-file" && (src.length === 0 || !sourceExists(src));
+
+					// Node type icon (for copy-file, clicking toggles the source drawer)
+					if (node.kind === "copy-file") {
+						const iconBtn = rowEl.createEl("button", {
+							cls: `ftt-icon-btn ftt-node-icon-btn${isSourceMissing ? " is-missing" : ""}`,
+							attr: {
+								type: "button",
+								title: isSourceMissing
+									? "Source file not found — click to choose a file"
+									: "Click to view or change source file",
+								"aria-label": "View or change source file",
+							},
+						});
+						setIcon(iconBtn, isSourceMissing ? "alert-triangle" : "copy");
+						iconBtn.addEventListener("click", () => {
+							toggleSourcePanel(node.id);
+						});
 					} else {
-						setIcon(iconEl, "copy");
+						const iconEl = rowEl.createSpan({ cls: `ftt-node-icon is-${node.kind}` });
+						setIcon(iconEl, node.kind === "folder" ? "folder" : "file");
 					}
 
 					// Editable name input
@@ -538,7 +513,7 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 									? "Folder name"
 									: node.kind === "blank-file"
 									? "file.md"
-									: getPathBasename(node.sourcePath ?? "") || "Copy name",
+									: getPathBasename(src) || "Copy name",
 							"aria-label":
 								node.kind === "folder"
 									? "Folder name"
@@ -560,8 +535,11 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 								validateEntryName(node.name, "file") !== null
 							);
 						} else {
-							const dest = node.name.trim() || getPathBasename(node.sourcePath ?? "");
-							inputEl.toggleClass("is-invalid", validateEntryName(dest, "file") !== null);
+							const dest = node.name.trim() || getPathBasename(src);
+							inputEl.toggleClass(
+								"is-invalid",
+								isSourceMissing || validateEntryName(dest, "file") !== null
+							);
 						}
 					};
 
@@ -571,41 +549,25 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 						node.name = inputEl.value;
 						if (node.kind === "copy-file") {
 							const clean = inputEl.value.trim();
-							const base = getPathBasename(node.sourcePath ?? "");
+							const base = getPathBasename(src);
 							node.alias = clean && clean !== base ? clean : undefined;
 						}
 						updateInputValidation();
 						persistVisualNodes();
 					});
 
-					// Node kind metadata chip
+					// Clicking/focusing a copied file reveals its source selector right underneath
+					if (node.kind === "copy-file") {
+						inputEl.addEventListener("focus", () => {
+							if (selectedSourceNodeId !== node.id) {
+								pendingFocusNodeId = node.id;
+								toggleSourcePanel(node.id, true);
+							}
+						});
+					}
+
 					if (node.kind === "blank-file") {
 						rowEl.createSpan({ cls: "ftt-node-tag", text: "Blank" });
-					} else if (node.kind === "copy-file") {
-						const src = node.sourcePath ?? "";
-						const exists = src.length > 0 && sourceExists(src);
-						const sourceChip = rowEl.createEl("button", {
-							cls: `ftt-source-chip ${exists ? "" : "is-missing"}`.trim(),
-							text: exists ? `← ${src}` : `⚠ ${src || "missing"}`,
-							attr: {
-								type: "button",
-								title: exists
-									? `Source: ${src} (click to change)`
-									: `Not found in vault: ${src} (click to pick another file)`,
-							},
-						});
-						sourceChip.addEventListener("click", () => {
-							new VaultFileSuggestModal(this.app, (file) => {
-								const prevBase = getPathBasename(node.sourcePath ?? "");
-								node.sourcePath = file.path;
-								if (!node.name.trim() || node.name.trim() === prevBase) {
-									node.name = file.name;
-									node.alias = undefined;
-								}
-								persistVisualNodes();
-								renderVisualEditor();
-							}).open();
-						});
 					}
 
 					// Right-aligned row actions
@@ -627,6 +589,7 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 								};
 								node.children.push(child);
 								pendingFocusNodeId = child.id;
+								selectedSourceNodeId = null;
 								persistVisualNodes();
 								renderVisualEditor();
 							}
@@ -647,6 +610,7 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 								};
 								node.children.push(child);
 								pendingFocusNodeId = child.id;
+								selectedSourceNodeId = null;
 								persistVisualNodes();
 								renderVisualEditor();
 							}
@@ -668,6 +632,7 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 										collapsed: false,
 									};
 									node.children.push(child);
+									selectedSourceNodeId = child.id;
 									persistVisualNodes();
 									renderVisualEditor();
 								}).open();
@@ -735,6 +700,9 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 						"trash-2",
 						"Delete item",
 						() => {
+							if (selectedSourceNodeId === node.id) {
+								selectedSourceNodeId = null;
+							}
 							list.splice(idx, 1);
 							persistVisualNodes();
 							renderVisualEditor();
@@ -742,11 +710,34 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 						"ftt-delete-btn"
 					);
 
+					// Expandable Source drawer shown ONLY when this copied file is clicked/selected
+					if (isSourceOpen) {
+						const sourcePanel = itemEl.createDiv({ cls: "ftt-source-panel" });
+						const sourceLabel = sourcePanel.createDiv({
+							cls: `ftt-source-path${isSourceMissing ? " is-missing" : ""}`,
+							text: isSourceMissing
+								? `Source not found: ${src || "(none)"}`
+								: `Source: ${src}`,
+						});
+						sourceLabel.setAttr("title", src);
+
+						const chooseBtn = sourcePanel.createEl("button", {
+							cls: "ftt-mini-btn",
+							text: src ? "Change file..." : "Choose file...",
+							attr: { type: "button" },
+						});
+						chooseBtn.addEventListener("click", () => {
+							openSourcePickerForNode(node);
+						});
+					}
+
 					if (pendingFocusNodeId === node.id) {
 						pendingFocusNodeId = null;
 						window.setTimeout(() => {
 							inputEl.focus();
-							inputEl.select();
+							if (node.kind !== "copy-file") {
+								inputEl.select();
+							}
 						}, 0);
 					}
 
@@ -759,124 +750,6 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 
 			renderNodeList(visualNodes, treeEl, 0, null);
 			updateVisualMeta();
-		};
-
-		const renderTextEditor = () => {
-			editorContainer.empty();
-
-			const hintEl = editorContainer.createEl("p", {
-				cls: "ftt-text-hint",
-				text: 'Use indentation and dashes (-) for subfolders, "file: name.ext" for blank files, or "[[path/to/file.ext]]" to copy a vault file.',
-			});
-			hintEl.createEl("span", { text: " " });
-
-			const body = editorContainer.createDiv({ cls: "ftt-card-body" });
-
-			const editorCol = body.createDiv({ cls: "ftt-col" });
-			const editorHeader = editorCol.createDiv({ cls: "ftt-col-header" });
-			editorHeader.createDiv({ cls: "ftt-col-label", text: "Definition" });
-
-			const insertBar = editorHeader.createDiv({ cls: "ftt-insert-bar" });
-			const addVaultFileBtn = insertBar.createEl("button", {
-				cls: "ftt-mini-btn",
-				text: "+ Vault file",
-				attr: {
-					type: "button",
-					title: "Pick an existing file from your vault to copy",
-				},
-			});
-			const addBlankFileBtn = insertBar.createEl("button", {
-				cls: "ftt-mini-btn",
-				text: "+ Blank file",
-				attr: {
-					type: "button",
-					title: "Insert a blank file entry",
-				},
-			});
-
-			const textarea = editorCol.createEl("textarea", {
-				cls: "ftt-tree-input",
-				attr: {
-					rows: "8",
-					spellcheck: "false",
-					placeholder: TEXT_SYNTAX_EXAMPLE,
-					"aria-label": "Folder tree definition",
-				},
-			});
-			textarea.value = template.definition;
-
-			const previewCol = body.createDiv({ cls: "ftt-col" });
-			const previewHeader = previewCol.createDiv({ cls: "ftt-col-header" });
-			previewHeader.createDiv({ cls: "ftt-col-label", text: "Preview" });
-
-			const previewEl = previewCol.createEl("pre", { cls: "ftt-preview" });
-
-			const updateTextPreview = (definition: string) => {
-				const parsed = parseFolderTree(definition);
-				countBadge.setText(formatCountsBadge(parsed.folderCount, parsed.fileCount));
-
-				if (parsed.roots.length === 0) {
-					previewEl.setText("(empty)");
-					previewEl.addClass("is-empty");
-				} else {
-					previewEl.setText(formatTreePreview(parsed.roots, { sourceExists }));
-					previewEl.removeClass("is-empty");
-				}
-
-				const messages: string[] = [];
-				const allWarnings = [...parsed.warnings];
-				for (const entry of parsed.entries) {
-					if (entry.kind === "copy-file" && entry.sourcePath) {
-						if (!sourceExists(entry.sourcePath)) {
-							allWarnings.push({
-								lineNumber: entry.lineNumber,
-								message: `Vault file not found: "${entry.sourcePath}".`,
-							});
-						}
-					}
-				}
-				allWarnings.sort((a, b) => a.lineNumber - b.lineNumber);
-				for (const warning of allWarnings) {
-					messages.push(`Line ${warning.lineNumber}: ${warning.message}`);
-				}
-				renderWarningsList(messages);
-			};
-
-			const persistText = () => {
-				template.definition = textarea.value;
-				updateTextPreview(template.definition);
-				void this.plugin.saveSettings();
-			};
-
-			addVaultFileBtn.addEventListener("click", () => {
-				new VaultFileSuggestModal(this.app, (file) => {
-					insertLineAtCursor(textarea, `- [[${file.path}]]`);
-					persistText();
-				}).open();
-			});
-
-			addBlankFileBtn.addEventListener("click", () => {
-				insertLineAtCursor(textarea, "- file: new-file.md", "new-file.md");
-				persistText();
-			});
-
-			textarea.addEventListener("keydown", (event: KeyboardEvent) => {
-				if (event.key !== "Tab") {
-					return;
-				}
-				event.preventDefault();
-				const start = textarea.selectionStart;
-				const end = textarea.selectionEnd;
-				const indent = "  ";
-				const value = textarea.value;
-				textarea.value = value.slice(0, start) + indent + value.slice(end);
-				textarea.selectionStart = textarea.selectionEnd = start + indent.length;
-				persistText();
-			});
-
-			textarea.addEventListener("input", persistText);
-
-			updateTextPreview(template.definition);
 		};
 
 		const renderPreviewTab = () => {
@@ -911,7 +784,7 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 			}
 			allWarnings.sort((a, b) => a.lineNumber - b.lineNumber);
 			for (const warning of allWarnings) {
-				messages.push(`Line ${warning.lineNumber}: ${warning.message}`);
+				messages.push(warning.message);
 			}
 			renderWarningsList(messages);
 		};
@@ -920,8 +793,6 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 			updateModeButtons();
 			if (editorMode === "visual") {
 				renderVisualEditor();
-			} else if (editorMode === "text") {
-				renderTextEditor();
 			} else {
 				renderPreviewTab();
 			}
@@ -933,20 +804,6 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 			}
 			editorMode = "visual";
 			template.editorMode = "visual";
-			visualNodes = toVisualNodes(parseFolderTree(template.definition).roots);
-			void this.plugin.saveSettings();
-			renderActiveEditor();
-		});
-
-		textModeBtn.addEventListener("click", () => {
-			if (editorMode === "text") {
-				return;
-			}
-			if (editorMode === "visual") {
-				template.definition = serializeTreeToDefinition(toTreeNodes(visualNodes));
-			}
-			editorMode = "text";
-			template.editorMode = "text";
 			void this.plugin.saveSettings();
 			renderActiveEditor();
 		});
@@ -955,9 +812,7 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 			if (editorMode === "preview") {
 				return;
 			}
-			if (editorMode === "visual") {
-				template.definition = serializeTreeToDefinition(toTreeNodes(visualNodes));
-			}
+			template.definition = serializeTreeToDefinition(toTreeNodes(visualNodes));
 			editorMode = "preview";
 			template.editorMode = "preview";
 			void this.plugin.saveSettings();

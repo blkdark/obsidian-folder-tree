@@ -4,38 +4,18 @@ An Obsidian plugin to create reusable folder trees, blank files, and copies of e
 
 ## Features
 
-- **Visual button-based tree builder** (default): build templates without typing dashes or indentation—use buttons right on each row to add subfolders, blank files, vault file copies, reorder (`↑` / `↓`), collapse/expand, or delete items.
-- **Optional Text mode**: switch any template between **Visual** and **Text** modes at any time.
+- **Visual button-based tree builder**: build templates with buttons on every row—add subfolders, blank files, or copies of vault files; move items **up (`↑`)**, **down (`↓`)**, **out/left (`←`)**, or **in/right (`→`)**; collapse/expand folders; or delete items.
+- **Classic text tree Preview tab**: switch each template between **Visual** and **Preview** to inspect the complete `├──` / `└──` monospace tree at a glance.
+- **Clean vault file rows**: copied files show only their name until you click them, which reveals the source path and a **Change file...** button.
 - **Folder context menu**: right-click any folder and select a template under **Create folder tree** (direct submenu or searchable modal picker).
 - **Configurable initial folder per template**:
   - **Directly in selected folder (no prompt)**.
   - **Ask for name (replace root folder)**: prompts for a name before creating and replaces the single top-level folder (or wraps multiple roots inside it).
   - **Ask for name (wrap template in new folder)**: creates a new folder with the entered name and places the whole template inside.
   - The prompt modal also includes a **Create directly here** button whenever you want to skip the initial folder for that run.
-- **Blank files & copies of vault files (any extension)**:
-  - Create blank files (e.g. `notes.md`, `sheet.xlsx`, or any custom extension).
-  - Copy existing files from anywhere in your vault (`.md`, `.pdf`, `.docx`, `.xlsx`, `.png`, `.canvas`, etc.), with optional renaming when copied.
+- **Blank files & copies of vault files (any extension)**: copy any file from your vault (`.md`, `.pdf`, `.docx`, `.xlsx`, `.png`, `.canvas`, etc.) with optional renaming.
 - **Safe with existing items**: never overwrites files; existing folders are reused and existing files are skipped.
 - **Mobile & desktop compatible** (`isDesktopOnly: false`).
-
-## Text mode syntax (optional)
-
-```text
-FolderA
-  - FolderB
-    - FolderE
-    - notes.md
-    - [[Templates/Guide.pdf]]
-    - [[Templates/Class.md|Class 01.md]]
-  - file: summary.txt
-  - FolderC
-```
-
-- Spaces or tabs control nesting; dashes (`-`, `*`, `+`) are optional with or without a following space.
-- Append `/` to a name (e.g. `folder.md/`) or prefix with `folder:` to force a folder.
-- Prefix with `file:` to force a blank file for any extension.
-- Use `[[path/to/file.ext]]` or `[[path/to/file.ext|NewName.ext]]` to copy an existing vault file.
-- Legacy `archivo:` / `carpeta:` prefixes from earlier versions remain supported.
 
 ## Installation & auto-updates via BRAT (Recommended)
 
