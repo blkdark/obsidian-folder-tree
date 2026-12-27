@@ -1,6 +1,6 @@
 export type RootFolderMode = "direct" | "prompt-rename-root" | "prompt-wrap";
 
-export type EditorMode = "visual" | "text";
+export type EditorMode = "visual" | "text" | "preview";
 
 export interface FolderTreeTemplate {
 	id: string;

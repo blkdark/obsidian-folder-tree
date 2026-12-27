@@ -283,7 +283,10 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 	): void {
 		const card = parentEl.createDiv({ cls: "ftt-template-card" });
 
-		let editorMode: EditorMode = template.editorMode === "text" ? "text" : "visual";
+		let editorMode: EditorMode =
+			template.editorMode === "text" || template.editorMode === "preview"
+				? template.editorMode
+				: "visual";
 		let visualNodes: VisualNode[] = toVisualNodes(parseFolderTree(template.definition).roots);
 		let pendingFocusNodeId: string | null = null;
 
@@ -315,6 +318,11 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 			cls: "ftt-mode-btn",
 			text: "Text",
 			attr: { type: "button", title: "Edit as indented text" },
+		});
+		const previewModeBtn = modeSwitch.createEl("button", {
+			cls: "ftt-mode-btn",
+			text: "Preview",
+			attr: { type: "button", title: "View classic text tree preview" },
 		});
 
 		const actions = header.createDiv({ cls: "ftt-card-actions" });
@@ -366,6 +374,7 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 		const updateModeButtons = () => {
 			visualModeBtn.toggleClass("is-active", editorMode === "visual");
 			textModeBtn.toggleClass("is-active", editorMode === "text");
+			previewModeBtn.toggleClass("is-active", editorMode === "preview");
 		};
 
 		const renderWarningsList = (messages: string[]) => {
@@ -828,12 +837,51 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 			updateTextPreview(template.definition);
 		};
 
+		const renderPreviewTab = () => {
+			editorContainer.empty();
+
+			const parsed = parseFolderTree(template.definition);
+			countBadge.setText(formatCountsBadge(parsed.folderCount, parsed.fileCount));
+
+			const previewEl = editorContainer.createEl("pre", {
+				cls: "ftt-preview ftt-preview-tab",
+			});
+
+			if (parsed.roots.length === 0) {
+				previewEl.setText("(empty)");
+				previewEl.addClass("is-empty");
+			} else {
+				previewEl.setText(formatTreePreview(parsed.roots, { sourceExists }));
+				previewEl.removeClass("is-empty");
+			}
+
+			const messages: string[] = [];
+			const allWarnings = [...parsed.warnings];
+			for (const entry of parsed.entries) {
+				if (entry.kind === "copy-file" && entry.sourcePath) {
+					if (!sourceExists(entry.sourcePath)) {
+						allWarnings.push({
+							lineNumber: entry.lineNumber,
+							message: `Vault file not found: "${entry.sourcePath}".`,
+						});
+					}
+				}
+			}
+			allWarnings.sort((a, b) => a.lineNumber - b.lineNumber);
+			for (const warning of allWarnings) {
+				messages.push(`Line ${warning.lineNumber}: ${warning.message}`);
+			}
+			renderWarningsList(messages);
+		};
+
 		const renderActiveEditor = () => {
 			updateModeButtons();
 			if (editorMode === "visual") {
 				renderVisualEditor();
-			} else {
+			} else if (editorMode === "text") {
 				renderTextEditor();
+			} else {
+				renderPreviewTab();
 			}
 		};
 
@@ -852,9 +900,24 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 			if (editorMode === "text") {
 				return;
 			}
+			if (editorMode === "visual") {
+				template.definition = serializeTreeToDefinition(toTreeNodes(visualNodes));
+			}
 			editorMode = "text";
 			template.editorMode = "text";
-			template.definition = serializeTreeToDefinition(toTreeNodes(visualNodes));
+			void this.plugin.saveSettings();
+			renderActiveEditor();
+		});
+
+		previewModeBtn.addEventListener("click", () => {
+			if (editorMode === "preview") {
+				return;
+			}
+			if (editorMode === "visual") {
+				template.definition = serializeTreeToDefinition(toTreeNodes(visualNodes));
+			}
+			editorMode = "preview";
+			template.editorMode = "preview";
 			void this.plugin.saveSettings();
 			renderActiveEditor();
 		});

@@ -373,6 +373,14 @@
 	font-style: italic;
 }
 
+.ftt-preview-tab {
+	width: 100%;
+	min-height: 140px;
+	max-height: 420px;
+	user-select: text;
+	-webkit-user-select: text;
+}
+
 .ftt-warnings {
 	display: flex;
 	flex-direction: column;
