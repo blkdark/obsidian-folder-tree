@@ -6,6 +6,7 @@ import { FolderTreeSettingTab } from "./settings";
 import {
 	DEFAULT_SETTINGS,
 	type ApplyRootOptions,
+	type EditorMode,
 	type FolderTreeSettings,
 	type FolderTreeTemplate,
 	type RootFolderMode,
@@ -18,6 +19,10 @@ function normalizeRootMode(value: unknown): RootFolderMode {
 		return value;
 	}
 	return "direct";
+}
+
+function normalizeEditorMode(value: unknown): EditorMode {
+	return value === "text" ? "text" : "visual";
 }
 
 export default class FolderTreePlugin extends Plugin {
@@ -39,7 +44,7 @@ export default class FolderTreePlugin extends Plugin {
 
 		this.addCommand({
 			id: "create-folder-tree-in-current-folder",
-			name: "Crear árbol de carpetas en la carpeta actual",
+			name: "Create folder tree in current folder",
 			callback: () => {
 				const activeFile = this.app.workspace.getActiveFile();
 				const targetFolder = activeFile?.parent ?? this.app.vault.getRoot();
@@ -55,9 +60,10 @@ export default class FolderTreePlugin extends Plugin {
 			templates: Array.isArray(loaded?.templates)
 				? loaded.templates.map((tpl, idx) => ({
 						id: typeof tpl?.id === "string" && tpl.id ? tpl.id : `tpl-${idx}`,
-						name: typeof tpl?.name === "string" ? tpl.name : `Plantilla ${idx + 1}`,
+						name: typeof tpl?.name === "string" ? tpl.name : `Template ${idx + 1}`,
 						definition: typeof tpl?.definition === "string" ? tpl.definition : "",
 						rootMode: normalizeRootMode((tpl as { rootMode?: unknown })?.rootMode),
+						editorMode: normalizeEditorMode((tpl as { editorMode?: unknown })?.editorMode),
 				  }))
 				: structuredClone(DEFAULT_SETTINGS.templates),
 		};
@@ -73,7 +79,7 @@ export default class FolderTreePlugin extends Plugin {
 		if (templates.length === 0) {
 			menu.addItem((item) => {
 				item
-					.setTitle("Crear árbol de carpetas (configurar)")
+					.setTitle("Create folder tree (configure)")
 					.setIcon("folder-tree")
 					.onClick(() => this.openSettings());
 			});
@@ -83,7 +89,7 @@ export default class FolderTreePlugin extends Plugin {
 		if (this.settings.menuMode === "modal") {
 			menu.addItem((item) => {
 				item
-					.setTitle("Crear árbol de carpetas...")
+					.setTitle("Create folder tree...")
 					.setIcon("folder-tree")
 					.onClick(() => this.openTemplatePicker(folder));
 			});
@@ -91,7 +97,7 @@ export default class FolderTreePlugin extends Plugin {
 		}
 
 		menu.addItem((item) => {
-			item.setTitle("Crear árbol de carpetas").setIcon("folder-tree");
+			item.setTitle("Create folder tree").setIcon("folder-tree");
 
 			const setSubmenu = (item as unknown as { setSubmenu?: () => Menu }).setSubmenu;
 			if (typeof setSubmenu !== "function") {
@@ -103,7 +109,7 @@ export default class FolderTreePlugin extends Plugin {
 			const visibleTemplates = templates.slice(0, MAX_INLINE_SUBMENU_ITEMS);
 
 			for (const template of visibleTemplates) {
-				const label = template.name.trim() || "(Sin nombre)";
+				const label = template.name.trim() || "(Untitled)";
 				submenu.addItem((subItem: MenuItem) => {
 					subItem
 						.setTitle(label)
@@ -118,7 +124,7 @@ export default class FolderTreePlugin extends Plugin {
 				submenu.addSeparator();
 				submenu.addItem((subItem: MenuItem) => {
 					subItem
-						.setTitle(`Buscar entre todas (${templates.length})...`)
+						.setTitle(`Search all (${templates.length})...`)
 						.setIcon("search")
 						.onClick(() => this.openTemplatePicker(folder));
 				});
@@ -128,7 +134,7 @@ export default class FolderTreePlugin extends Plugin {
 
 	private openTemplatePicker(folder: TFolder): void {
 		if (this.settings.templates.length === 0) {
-			new Notice("No hay plantillas configuradas. Agrega una en los ajustes del plugin.");
+			new Notice("No templates configured. Add one in the plugin settings.");
 			this.openSettings();
 			return;
 		}
@@ -139,11 +145,11 @@ export default class FolderTreePlugin extends Plugin {
 	}
 
 	private handleTemplateSelection(folder: TFolder, template: FolderTreeTemplate): void {
-		const templateName = template.name.trim() || "(Sin nombre)";
+		const templateName = template.name.trim() || "(Untitled)";
 		const parsed = parseFolderTree(template.definition);
 
 		if (parsed.entries.length === 0) {
-			new Notice(`La plantilla "${templateName}" no tiene carpetas ni archivos válidos.`);
+			new Notice(`Template "${templateName}" has no valid folders or files.`);
 			return;
 		}
 
@@ -168,7 +174,7 @@ export default class FolderTreePlugin extends Plugin {
 		template: FolderTreeTemplate,
 		rootOptions: ApplyRootOptions
 	): Promise<void> {
-		const templateName = template.name.trim() || "(Sin nombre)";
+		const templateName = template.name.trim() || "(Untitled)";
 		const result = await createFolderTreeInFolder(
 			this.app,
 			folder,
@@ -180,63 +186,55 @@ export default class FolderTreePlugin extends Plugin {
 		if (result.createdFolders.length > 0) {
 			createdParts.push(
 				`${result.createdFolders.length} ${
-					result.createdFolders.length === 1 ? "carpeta" : "carpetas"
+					result.createdFolders.length === 1 ? "folder" : "folders"
 				}`
 			);
 		}
 		if (result.createdFiles.length > 0) {
 			createdParts.push(
 				`${result.createdFiles.length} ${
-					result.createdFiles.length === 1 ? "archivo en blanco" : "archivos en blanco"
+					result.createdFiles.length === 1 ? "blank file" : "blank files"
 				}`
 			);
 		}
 		if (result.copiedFiles.length > 0) {
 			createdParts.push(
 				`${result.copiedFiles.length} ${
-					result.copiedFiles.length === 1 ? "archivo copiado" : "archivos copiados"
+					result.copiedFiles.length === 1 ? "copied file" : "copied files"
 				}`
 			);
 		}
 
 		let headline: string;
 		if (createdParts.length > 0) {
-			headline = `Se crearon ${createdParts.join(", ")} usando "${templateName}"`;
+			headline = `Created ${createdParts.join(", ")} using "${templateName}"`;
 		} else if (
 			result.existed.length > 0 &&
 			result.missingSources.length === 0 &&
 			result.skippedConflicts.length === 0 &&
 			result.failed.length === 0
 		) {
-			headline = `Todos los elementos de "${templateName}" ya existían (${result.existed.length})`;
+			headline = `All items in "${templateName}" already existed (${result.existed.length})`;
 		} else {
-			headline = `No se crearon elementos nuevos usando "${templateName}"`;
+			headline = `No new items created using "${templateName}"`;
 		}
 
 		const details: string[] = [];
 		if (createdParts.length > 0 && result.existed.length > 0) {
-			details.push(
-				`${result.existed.length} ya ${result.existed.length === 1 ? "existía" : "existían"}`
-			);
+			details.push(`${result.existed.length} already existed`);
 		}
 		if (result.missingSources.length > 0) {
 			details.push(
-				`${result.missingSources.length} ${
-					result.missingSources.length === 1
-						? "archivo de origen no encontrado"
-						: "archivos de origen no encontrados"
+				`${result.missingSources.length} missing source ${
+					result.missingSources.length === 1 ? "file" : "files"
 				}`
 			);
 		}
 		if (result.skippedConflicts.length > 0) {
-			details.push(
-				`${result.skippedConflicts.length} omitido${
-					result.skippedConflicts.length === 1 ? "" : "s"
-				} por conflicto`
-			);
+			details.push(`${result.skippedConflicts.length} skipped due to conflict`);
 		}
 		if (result.failed.length > 0) {
-			details.push(`${result.failed.length} con error`);
+			details.push(`${result.failed.length} failed`);
 		}
 
 		const message =

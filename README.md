@@ -1,78 +1,77 @@
 # Obsidian Folder Tree Templates
 
-Plugin para Obsidian que permite crear árboles de carpetas, archivos en blanco y copias de archivos existentes de tu vault al hacer **clic derecho** sobre cualquier carpeta en el explorador.
+An Obsidian plugin to create reusable folder trees, blank files, and copies of existing vault files by **right-clicking** any folder in the file explorer.
 
-## Funciones
+## Features
 
-- **Menú contextual en carpetas**: haz clic derecho sobre una carpeta en la ventana de navegación de Obsidian y selecciona la plantilla en **Crear árbol de carpetas** (submenú directo o buscador modal).
-- **Carpeta inicial configurable por plantilla**:
-  - **Directo en la carpeta seleccionada (sin preguntar)**.
-  - **Preguntar nombre (reemplazar carpeta raíz)**: pregunta el nombre antes de crear y reemplaza la primera carpeta raíz (si hay varias raíces, las envuelve dentro de ella).
-  - **Preguntar nombre (crear carpeta inicial alrededor)**: crea una nueva carpeta con el nombre que escribas y coloca toda la plantilla dentro.
-  - En el diálogo también tienes el botón **Crear directo aquí** por si esa vez quieres usar la plantilla sin carpeta inicial.
-- **Archivos en blanco y copias del vault (cualquier extensión)**:
-  - Crea archivos vacíos escribiendo el nombre con extensión (ej. `notas.md`, `tabla.xlsx`) o usando `archivo: nombre.ext`.
-  - Copia archivos existentes de tu vault (`.md`, `.pdf`, `.docx`, `.xlsx`, `.png`, `.canvas`, etc.) con `[[ruta/al/archivo.ext]]` o `[[ruta/archivo.ext|nuevo-nombre.ext]]`.
-  - Desde cada tarjeta de plantilla en Opciones tienes los botones **+ Archivo del vault** (buscador de archivos del vault) y **+ Archivo en blanco**.
-- **Vista previa en vivo** con conteo de carpetas y archivos, además de avisos si falta un archivo de origen o hay nombres inválidos.
-- **Seguro con archivos y carpetas existentes**: nunca sobrescribe nada; reutiliza carpetas y omite archivos que ya existan.
+- **Visual button-based tree builder** (default): build templates without typing dashes or indentation—use buttons right on each row to add subfolders, blank files, vault file copies, reorder (`↑` / `↓`), collapse/expand, or delete items.
+- **Optional Text mode**: switch any template between **Visual** and **Text** modes at any time.
+- **Folder context menu**: right-click any folder and select a template under **Create folder tree** (direct submenu or searchable modal picker).
+- **Configurable initial folder per template**:
+  - **Directly in selected folder (no prompt)**.
+  - **Ask for name (replace root folder)**: prompts for a name before creating and replaces the single top-level folder (or wraps multiple roots inside it).
+  - **Ask for name (wrap template in new folder)**: creates a new folder with the entered name and places the whole template inside.
+  - The prompt modal also includes a **Create directly here** button whenever you want to skip the initial folder for that run.
+- **Blank files & copies of vault files (any extension)**:
+  - Create blank files (e.g. `notes.md`, `sheet.xlsx`, or any custom extension).
+  - Copy existing files from anywhere in your vault (`.md`, `.pdf`, `.docx`, `.xlsx`, `.png`, `.canvas`, etc.), with optional renaming when copied.
+- **Safe with existing items**: never overwrites files; existing folders are reused and existing files are skipped.
+- **Mobile & desktop compatible** (`isDesktopOnly: false`).
 
-## Ejemplo de plantilla
+## Text mode syntax (optional)
 
 ```text
-carpetaA
-- carpetaB
-         -carpetaE
-         -notas.md
-         -[[Plantillas/Guia.pdf]]
-         -[[Plantillas/Clase.md|Clase 01.md]]
-- archivo: resumen.txt
-- carpetaC
+FolderA
+  - FolderB
+    - FolderE
+    - notes.md
+    - [[Templates/Guide.pdf]]
+    - [[Templates/Class.md|Class 01.md]]
+  - file: summary.txt
+  - FolderC
 ```
 
-Notas sobre la sintaxis:
-- Puedes usar **espacios o tabulaciones** para anidar subcarpetas y archivos.
-- El guion puede llevar o no espacio antes del nombre (`- carpetaB` o `-carpetaE`). También se admiten `*` y `+`.
-- Si un nombre de carpeta termina en `/` (ej. `carpeta.md/`), siempre se trata como carpeta.
-- Dentro del editor en Opciones, la tecla `Tab` inserta 2 espacios.
+- Spaces or tabs control nesting; dashes (`-`, `*`, `+`) are optional with or without a following space.
+- Append `/` to a name (e.g. `folder.md/`) or prefix with `folder:` to force a folder.
+- Prefix with `file:` to force a blank file for any extension.
+- Use `[[path/to/file.ext]]` or `[[path/to/file.ext|NewName.ext]]` to copy an existing vault file.
+- Legacy `archivo:` / `carpeta:` prefixes from earlier versions remain supported.
 
-## Instalación y actualización con BRAT (Recomendado)
+## Installation & auto-updates via BRAT (Recommended)
 
-1. Instala el plugin **Obsidian42 - BRAT** desde los plugins de la comunidad en Obsidian.
-2. Abre **Configuración → BRAT → Beta Plugin List → Add Beta plugin**.
-3. Introduce la URL del repositorio:
+1. Install **Obsidian42 - BRAT** from Community Plugins.
+2. Open **Settings → BRAT → Beta Plugin List → Add Beta plugin**.
+3. Enter the repository URL:
    ```text
    https://github.com/blkdark/obsidian-folder-tree
    ```
-4. Haz clic en **Add Plugin** y activa **Folder Tree Templates** en **Configuración → Plugins de la comunidad**.
-5. Cada vez que se publique una nueva release en GitHub, BRAT podrá actualizar el plugin automáticamente (o pulsando **Check for updates to all beta plugins**).
+4. Click **Add Plugin** and enable **Folder Tree Templates** in **Settings → Community plugins**.
+5. Future releases are automatically detected and updated by BRAT (your `data.json` templates are preserved).
 
-> Si antes lo tenías instalado manualmente en `.obsidian/plugins/obsidian-folder-tree/`, puedes usar BRAT para gestionarlo y tu archivo `data.json` con tus plantillas se conservará.
+## Manual installation
 
-## Instalación manual
-
-1. Descarga `manifest.json`, `main.js` y `styles.css` desde la [última release](https://github.com/blkdark/obsidian-folder-tree/releases/latest).
-2. Cópialos en:
+1. Download `manifest.json`, `main.js`, and `styles.css` from the [latest release](https://github.com/blkdark/obsidian-folder-tree/releases/latest).
+2. Copy them into:
    ```text
-   <tu-boveda>/.obsidian/plugins/obsidian-folder-tree/
+   <your-vault>/.obsidian/plugins/obsidian-folder-tree/
    ```
-3. En Obsidian, ve a **Configuración → Plugins de la comunidad → Recargar** y activa **Folder Tree Templates**.
+3. Reload Community Plugins in Obsidian and enable **Folder Tree Templates**.
 
-## Desarrollo y publicación de nuevas versiones
+## Development & releasing updates
 
 ```bash
 npm install
-npm test      # Ejecuta las pruebas del parser
-npm run build # Verifica TypeScript y genera main.js
-npm run dev   # Compilación en modo observador (watch)
+npm test      # Run unit tests
+npm run build # Type-check and bundle main.js
+npm run dev   # Watch mode
 ```
 
-Para publicar una actualización compatible con BRAT (GitHub Actions genera la release y adjunta `main.js`, `manifest.json` y `styles.css` automáticamente):
+To publish a new BRAT-compatible release (GitHub Actions builds and attaches `main.js`, `manifest.json`, and `styles.css` automatically):
 
-1. Actualiza la versión (sin `v`) en `manifest.json`, `package.json` y agrega la entrada en `versions.json`.
-2. Haz commit y push a `main`.
-3. Crea y sube el tag exacto de la versión (por ejemplo `1.2.0`, sin prefijo `v`):
+1. Bump `version` (without `v`) in `manifest.json`, `package.json`, and add an entry in `versions.json`.
+2. Commit and push to `main`.
+3. Create and push the matching version tag (e.g. `1.3.0`, no `v` prefix):
    ```bash
-   git tag 1.2.0
+   git tag 1.3.0
    git push origin main --tags
    ```

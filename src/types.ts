@@ -1,10 +1,13 @@
 export type RootFolderMode = "direct" | "prompt-rename-root" | "prompt-wrap";
 
+export type EditorMode = "visual" | "text";
+
 export interface FolderTreeTemplate {
 	id: string;
 	name: string;
 	definition: string;
 	rootMode: RootFolderMode;
+	editorMode?: EditorMode;
 }
 
 export interface FolderTreeSettings {
@@ -16,7 +19,7 @@ export type TreeNodeKind = "folder" | "blank-file" | "copy-file";
 
 export interface TreeNode {
 	kind: TreeNodeKind;
-	/** Destination folder or file name (for copy-file without alias, may be the link target name). */
+	/** Destination folder or file name (for copy-file without alias, defaults to the source filename). */
 	name: string;
 	/** For copy-file nodes: raw vault path or wikilink target. */
 	sourcePath?: string;
@@ -67,20 +70,21 @@ export interface ApplyRootOptions {
 	rootName?: string;
 }
 
-export const DEFAULT_TEMPLATE_DEFINITION = `carpetaA
-- carpetaB
-         -carpetaE
-         -carpetaF
-- carpetaC
-- carpetaD`;
+export const DEFAULT_TEMPLATE_DEFINITION = `FolderA
+  - FolderB
+    - FolderE
+    - FolderF
+  - FolderC
+  - FolderD`;
 
 export const DEFAULT_SETTINGS: FolderTreeSettings = {
 	templates: [
 		{
 			id: "default-example",
-			name: "Ejemplo",
+			name: "Example",
 			definition: DEFAULT_TEMPLATE_DEFINITION,
 			rootMode: "direct",
+			editorMode: "visual",
 		},
 	],
 	menuMode: "submenu",

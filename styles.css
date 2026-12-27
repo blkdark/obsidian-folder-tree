@@ -1,25 +1,5 @@
 .ftt-settings .ftt-intro {
-	margin-bottom: 1.25rem;
-}
-
-.ftt-settings .ftt-example {
-	background-color: var(--background-secondary);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
-	padding: 0.75rem 1rem;
-	font-family: var(--font-monospace);
-	font-size: var(--font-ui-small);
-	line-height: 1.5;
-	margin: 0.5rem 0;
-	overflow-x: auto;
-}
-
-.ftt-hints {
-	margin: 0.5rem 0 0;
-	padding-left: 1.2rem;
-	font-size: var(--font-ui-smaller);
-	color: var(--text-muted);
-	line-height: 1.5;
+	margin-bottom: 1rem;
 }
 
 .ftt-template-list {
@@ -56,7 +36,7 @@
 }
 
 .ftt-name-input {
-	flex: 1 1 180px;
+	flex: 1 1 160px;
 	font-weight: 600;
 }
 
@@ -68,6 +48,31 @@
 	border-radius: 999px;
 	padding: 0.15rem 0.6rem;
 	white-space: nowrap;
+}
+
+.ftt-mode-switch {
+	display: inline-flex;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	overflow: hidden;
+	background-color: var(--background-primary);
+}
+
+.ftt-mode-btn {
+	border: none;
+	border-radius: 0;
+	box-shadow: none;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	padding: 0.2rem 0.6rem;
+	height: auto;
+	cursor: pointer;
+}
+
+.ftt-mode-btn.is-active {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
 }
 
 .ftt-card-actions {
@@ -93,6 +98,206 @@
 	flex: 1 1 240px;
 	max-width: 100%;
 	font-size: var(--font-ui-small);
+}
+
+.ftt-editor-container {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+/* Visual button-based tree builder */
+.ftt-visual-toolbar {
+	display: flex;
+	gap: 0.45rem;
+	flex-wrap: wrap;
+}
+
+.ftt-toolbar-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	font-size: var(--font-ui-smaller);
+	padding: 0.25rem 0.65rem;
+	height: auto;
+	cursor: pointer;
+}
+
+.ftt-btn-icon {
+	display: inline-flex;
+	align-items: center;
+}
+
+.ftt-btn-icon svg {
+	width: 14px;
+	height: 14px;
+}
+
+.ftt-visual-tree {
+	background-color: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	padding: 0.5rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+
+.ftt-visual-empty {
+	padding: 1rem;
+	text-align: center;
+	font-size: var(--font-ui-small);
+	color: var(--text-faint);
+	font-style: italic;
+}
+
+.ftt-tree-item {
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+}
+
+.ftt-tree-children {
+	margin-left: 0.95rem;
+	padding-left: 0.55rem;
+	border-left: 1px solid var(--background-modifier-border);
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+}
+
+.ftt-tree-row {
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.2rem 0.3rem;
+	border-radius: 5px;
+	flex-wrap: wrap;
+}
+
+.ftt-tree-row:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+.ftt-chevron-spacer {
+	width: 22px;
+	flex-shrink: 0;
+}
+
+.ftt-node-icon {
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+	color: var(--text-muted);
+}
+
+.ftt-node-icon.is-folder {
+	color: var(--interactive-accent);
+}
+
+.ftt-node-icon svg {
+	width: 15px;
+	height: 15px;
+}
+
+.ftt-node-input {
+	flex: 1 1 130px;
+	min-width: 110px;
+	font-size: var(--font-ui-small);
+	padding: 0.2rem 0.45rem;
+	height: 28px;
+}
+
+.ftt-node-input.is-invalid {
+	border-color: var(--text-error);
+}
+
+.ftt-node-tag {
+	font-size: 0.7rem;
+	color: var(--text-muted);
+	background-color: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	padding: 0.05rem 0.35rem;
+	white-space: nowrap;
+}
+
+.ftt-source-chip {
+	font-size: 0.7rem;
+	font-family: var(--font-monospace);
+	color: var(--text-muted);
+	background-color: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	padding: 0.1rem 0.4rem;
+	height: auto;
+	max-width: 240px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.ftt-source-chip.is-missing {
+	color: var(--text-error);
+	border-color: var(--text-error);
+}
+
+.ftt-row-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.15rem;
+	margin-left: auto;
+	flex-shrink: 0;
+}
+
+.ftt-icon-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.ftt-icon-btn:hover:not(:disabled) {
+	background-color: var(--background-secondary-alt);
+	color: var(--text-normal);
+}
+
+.ftt-icon-btn:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+
+.ftt-icon-btn.ftt-delete-btn:hover:not(:disabled) {
+	color: var(--text-error);
+}
+
+.ftt-icon-btn svg {
+	width: 14px;
+	height: 14px;
+}
+
+.ftt-chevron-btn {
+	width: 22px;
+	height: 22px;
+	flex-shrink: 0;
+}
+
+/* Text mode editor */
+.ftt-text-hint {
+	margin: 0;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	line-height: 1.45;
 }
 
 .ftt-card-body {
@@ -179,6 +384,7 @@
 	color: var(--text-error);
 }
 
+/* Modals */
 .ftt-modal-item {
 	display: flex;
 	align-items: center;

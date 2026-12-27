@@ -11,7 +11,7 @@ const TAB_WIDTH = 4;
 
 /**
  * Known alphabetic file extensions treated automatically as blank files
- * when no explicit "archivo:" / "file:" prefix or trailing "/" is given.
+ * when no explicit "file:" / "archivo:" prefix or trailing "/" is given.
  * Numeric suffixes (like "v1.0" or "2026.01") stay folders.
  */
 const KNOWN_FILE_EXTENSIONS = new Set([
@@ -114,7 +114,7 @@ function measureIndent(rawLeading: string): number {
 	return cols;
 }
 
-function getBasename(filePath: string): string {
+export function getPathBasename(filePath: string): string {
 	const normalized = filePath.replace(/\\/g, "/");
 	const parts = normalized.split("/");
 	return parts[parts.length - 1] ?? normalized;
@@ -125,7 +125,6 @@ function hasKnownFileExtension(name: string): boolean {
 	if (!match) {
 		return false;
 	}
-	// Require a non-empty base name before the extension (so ".gitignore" stays unambiguous unless prefixed)
 	if (match.index === 0) {
 		return false;
 	}
@@ -134,12 +133,15 @@ function hasKnownFileExtension(name: string): boolean {
 
 /**
  * Parses a single non-empty line into indentation, bullet flag, node kind, and metadata.
- * Supported forms:
- * - Folder:     "carpetaA", "- carpetaB", "         -carpetaE", "carpeta.md/"
- * - Blank file: "archivo: notas.md", "file: datos.xyz", "apuntes.md", "tabla.xlsx"
- * - Vault copy: "[[ruta/en/vault/archivo.ext]]" or "[[ruta/archivo.ext|nuevo-nombre.ext]]"
+ * Supported forms (also keeps Spanish prefixes "archivo:" / "carpeta:" for backward compatibility):
+ * - Folder:     "FolderA", "- FolderB", "         -FolderE", "folder.md/", "folder: name"
+ * - Blank file: "file: notes.md", "file: data.xyz", "notes.md", "sheet.xlsx"
+ * - Vault copy: "[[path/in/vault/file.ext]]" or "[[path/file.ext|new-name.ext]]"
  */
-function parseLine(rawLine: string, lineNumber: number): { parsed: ParsedLine | null; warning?: string } {
+function parseLine(
+	rawLine: string,
+	lineNumber: number
+): { parsed: ParsedLine | null; warning?: string } {
 	const cleaned = rawLine.replace(/\r$/, "");
 	if (cleaned.trim().length === 0) {
 		return { parsed: null };
@@ -157,7 +159,7 @@ function parseLine(rawLine: string, lineNumber: number): { parsed: ParsedLine | 
 	if (!rawBody) {
 		return {
 			parsed: null,
-			warning: bullet ? "Línea con viñeta sin nombre; se ignorará." : undefined,
+			warning: bullet ? "Bullet line without a name; it will be ignored." : undefined,
 		};
 	}
 
@@ -175,11 +177,11 @@ function parseLine(rawLine: string, lineNumber: number): { parsed: ParsedLine | 
 		if (!sourcePath) {
 			return {
 				parsed: null,
-				warning: "Enlace vacío [[...]]; indica la ruta de un archivo del vault.",
+				warning: "Empty link [[...]]; specify a vault file path.",
 			};
 		}
 
-		const displayName = alias && alias.length > 0 ? alias : getBasename(sourcePath);
+		const displayName = alias && alias.length > 0 ? alias : getPathBasename(sourcePath);
 
 		return {
 			parsed: {
@@ -194,35 +196,14 @@ function parseLine(rawLine: string, lineNumber: number): { parsed: ParsedLine | 
 		};
 	}
 
-	// 2. Explicit blank file prefix: "archivo: nombre.ext" or "file: nombre.ext"
-	const filePrefixMatch = rawBody.match(/^(?:archivo|file)\s*:\s*(.+)$/i);
-	if (filePrefixMatch) {
-		const fileName = filePrefixMatch[1].trim();
-		if (!fileName) {
-			return {
-				parsed: null,
-				warning: "Falta el nombre del archivo después de «archivo:».",
-			};
-		}
-		return {
-			parsed: {
-				lineNumber,
-				indent,
-				hasBullet,
-				kind: "blank-file",
-				name: fileName,
-			},
-		};
-	}
-
-	// 3. Explicit folder prefix: "carpeta: nombre" or "folder: nombre"
-	const folderPrefixMatch = rawBody.match(/^(?:carpeta|folder)\s*:\s*(.+)$/i);
+	// 2. Explicit folder prefix: "folder: name" (or legacy "carpeta: name")
+	const folderPrefixMatch = rawBody.match(/^(?:folder|carpeta)\s*:\s*(.*)$/i);
 	if (folderPrefixMatch) {
 		const folderName = folderPrefixMatch[1].replace(/\/+$/, "").trim();
 		if (!folderName) {
 			return {
 				parsed: null,
-				warning: "Falta el nombre de la carpeta después de «carpeta:».",
+				warning: 'Missing folder name after "folder:".',
 			};
 		}
 		return {
@@ -236,7 +217,28 @@ function parseLine(rawLine: string, lineNumber: number): { parsed: ParsedLine | 
 		};
 	}
 
-	// 4. Trailing slash explicitly marks a folder (e.g. "notas.md/")
+	// 3. Explicit blank file prefix: "file: name.ext" (or legacy "archivo: name.ext")
+	const filePrefixMatch = rawBody.match(/^(?:file|archivo)\s*:\s*(.*)$/i);
+	if (filePrefixMatch) {
+		const fileName = filePrefixMatch[1].trim();
+		if (!fileName) {
+			return {
+				parsed: null,
+				warning: 'Missing file name after "file:".',
+			};
+		}
+		return {
+			parsed: {
+				lineNumber,
+				indent,
+				hasBullet,
+				kind: "blank-file",
+				name: fileName,
+			},
+		};
+	}
+
+	// 4. Trailing slash explicitly marks a folder (e.g. "notes.md/")
 	if (rawBody.endsWith("/") && rawBody.length > 1) {
 		const folderName = rawBody.replace(/\/+$/, "").trim();
 		return {
@@ -292,19 +294,19 @@ function isAtSameOrHigherLevel(candidate: ParsedLine, ancestor: StackEntry): boo
  * Checks whether a folder or file name is valid across Windows, macOS, Linux, and Obsidian.
  */
 export function validateEntryName(name: string, kind: "folder" | "file" = "folder"): string | null {
-	const label = kind === "folder" ? "la carpeta" : "el archivo";
+	const label = kind === "folder" ? "Folder" : "File";
 	const trimmed = name.trim();
 	if (!trimmed) {
-		return `El nombre de ${label} está vacío.`;
+		return `${label} name cannot be empty.`;
 	}
 	if (trimmed === "." || trimmed === "..") {
-		return `El nombre "${trimmed}" no es válido.`;
+		return `The name "${trimmed}" is not valid.`;
 	}
 	if (INVALID_NAME_CHARS.test(trimmed)) {
-		return `El nombre "${trimmed}" contiene caracteres no válidos (\\ / : * ? " < > |).`;
+		return `The name "${trimmed}" contains invalid characters (\\ / : * ? " < > |).`;
 	}
 	if (trimmed.endsWith(".")) {
-		return `El nombre "${trimmed}" no debe terminar en punto.`;
+		return `The name "${trimmed}" must not end with a period.`;
 	}
 	return null;
 }
@@ -336,7 +338,6 @@ export function parseFolderTree(definition: string): ParseResult {
 			continue;
 		}
 
-		// Validate destination name
 		const validationError = validateEntryName(
 			parsed.name,
 			parsed.kind === "folder" ? "folder" : "file"
@@ -363,7 +364,7 @@ export function parseFolderTree(definition: string): ParseResult {
 			if (parsed.kind === "folder") {
 				warnings.push({
 					lineNumber,
-					message: `La carpeta "${parsed.name}" está duplicada en este nivel; se reutilizará.`,
+					message: `Duplicate folder "${parsed.name}" at this level; it will be reused.`,
 				});
 				stack.push({
 					indent: parsed.indent,
@@ -373,20 +374,19 @@ export function parseFolderTree(definition: string): ParseResult {
 			} else {
 				warnings.push({
 					lineNumber,
-					message: `El archivo "${parsed.name}" está duplicado en este nivel; se omitirá la copia extra.`,
+					message: `Duplicate file "${parsed.name}" at this level; the extra copy will be skipped.`,
 				});
 			}
 			continue;
 		}
 
-		// Detect folder/file collision with same name at same level
 		const conflictingSibling = parentChildren.find(
 			(child) => child.kind !== parsed.kind && child.name === parsed.name
 		);
 		if (conflictingSibling && (parsed.kind === "folder" || conflictingSibling.kind === "folder")) {
 			warnings.push({
 				lineNumber,
-				message: `Ya existe un elemento llamado "${parsed.name}" en este nivel; podría haber conflicto.`,
+				message: `Another item named "${parsed.name}" already exists at this level; this may cause a conflict.`,
 			});
 		}
 
@@ -412,6 +412,70 @@ export function parseFolderTree(definition: string): ParseResult {
 	}
 
 	return buildParseResult(roots, warnings);
+}
+
+/**
+ * Serializes a TreeNode forest back into a clean text definition that round-trips
+ * accurately through `parseFolderTree`.
+ */
+export function serializeTreeToDefinition(roots: TreeNode[]): string {
+	const lines: string[] = [];
+
+	const serializeFolderName = (name: string): string => {
+		const trimmed = name.trim();
+		if (!trimmed) {
+			return "";
+		}
+		if (
+			/^\[\[.*\]\]$/.test(trimmed) ||
+			/^(?:file|archivo|folder|carpeta)\s*:/i.test(trimmed)
+		) {
+			return `folder: ${trimmed}`;
+		}
+		if (hasKnownFileExtension(trimmed)) {
+			return `${trimmed}/`;
+		}
+		return trimmed;
+	};
+
+	const walk = (nodes: TreeNode[], depth: number) => {
+		const indent = "  ".repeat(depth);
+		const prefix = depth === 0 ? "" : `${indent}- `;
+
+		for (const node of nodes) {
+			const cleanName = node.name.trim();
+			if (node.kind === "folder") {
+				const serialized = serializeFolderName(cleanName);
+				if (!serialized) {
+					continue;
+				}
+				lines.push(`${prefix}${serialized}`);
+				if (node.children.length > 0) {
+					walk(node.children, depth + 1);
+				}
+			} else if (node.kind === "blank-file") {
+				if (!cleanName) {
+					continue;
+				}
+				lines.push(`${prefix}file: ${cleanName}`);
+			} else {
+				const source = (node.sourcePath ?? "").trim();
+				if (!source) {
+					continue;
+				}
+				const alias = (node.alias ?? "").trim();
+				const base = getPathBasename(source);
+				if (alias && alias !== base) {
+					lines.push(`${prefix}[[${source}|${alias}]]`);
+				} else {
+					lines.push(`${prefix}[[${source}]]`);
+				}
+			}
+		}
+	};
+
+	walk(roots, 0);
+	return lines.join("\n");
 }
 
 function buildParseResult(roots: TreeNode[], warnings: ParseWarning[]): ParseResult {
@@ -449,7 +513,6 @@ export function applyRootFolderOption(
 		];
 	}
 
-	// "wrap" mode (or rename-root fallback when there are multiple roots or a root file)
 	return [
 		{
 			kind: "folder",
@@ -530,11 +593,11 @@ export function formatTreePreview(roots: TreeNode[], options?: PreviewOptions): 
 					walk(node.children, nextPrefix);
 				}
 			} else if (node.kind === "blank-file") {
-				lines.push(`${prefix}${branch}📄 ${node.name} (en blanco)`);
+				lines.push(`${prefix}${branch}📄 ${node.name} (blank)`);
 			} else {
 				const source = node.sourcePath ?? "";
 				const exists = options?.sourceExists ? options.sourceExists(source) : true;
-				const status = exists ? `← ${source}` : `⚠ no encontrado: ${source}`;
+				const status = exists ? `← ${source}` : `⚠ not found: ${source}`;
 				lines.push(`${prefix}${branch}📋 ${node.name} (${status})`);
 			}
 		});

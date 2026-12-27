@@ -6,10 +6,10 @@ function formatTemplateCounts(template: FolderTreeTemplate): string {
 	const parsed = parseFolderTree(template.definition);
 	const parts: string[] = [];
 	if (parsed.folderCount > 0 || parsed.fileCount === 0) {
-		parts.push(`${parsed.folderCount} ${parsed.folderCount === 1 ? "carpeta" : "carpetas"}`);
+		parts.push(`${parsed.folderCount} ${parsed.folderCount === 1 ? "folder" : "folders"}`);
 	}
 	if (parsed.fileCount > 0) {
-		parts.push(`${parsed.fileCount} ${parsed.fileCount === 1 ? "archivo" : "archivos"}`);
+		parts.push(`${parsed.fileCount} ${parsed.fileCount === 1 ? "file" : "files"}`);
 	}
 	return parts.join(", ");
 }
@@ -26,11 +26,11 @@ export class TemplateSuggestModal extends FuzzySuggestModal<FolderTreeTemplate> 
 		super(app);
 		this.templates = templates;
 		this.onSelect = onSelect;
-		this.setPlaceholder("Selecciona una plantilla de árbol de carpetas...");
+		this.setPlaceholder("Select a folder tree template...");
 		this.setInstructions([
-			{ command: "↑↓", purpose: "navegar" },
-			{ command: "↵", purpose: "elegir plantilla" },
-			{ command: "esc", purpose: "cancelar" },
+			{ command: "↑↓", purpose: "navigate" },
+			{ command: "↵", purpose: "select template" },
+			{ command: "esc", purpose: "cancel" },
 		]);
 	}
 
@@ -39,7 +39,7 @@ export class TemplateSuggestModal extends FuzzySuggestModal<FolderTreeTemplate> 
 	}
 
 	getItemText(template: FolderTreeTemplate): string {
-		return template.name || "(Sin nombre)";
+		return template.name || "(Untitled)";
 	}
 
 	renderSuggestion(match: { item: FolderTreeTemplate }, el: HTMLElement): void {
@@ -47,7 +47,7 @@ export class TemplateSuggestModal extends FuzzySuggestModal<FolderTreeTemplate> 
 		const container = el.createDiv({ cls: "ftt-modal-item" });
 		container.createSpan({
 			cls: "ftt-modal-item-name",
-			text: template.name || "(Sin nombre)",
+			text: template.name || "(Untitled)",
 		});
 		container.createSpan({
 			cls: "ftt-modal-item-meta",
@@ -68,11 +68,11 @@ export class VaultFileSuggestModal extends FuzzySuggestModal<TFile> {
 		super(app);
 		this.files = app.vault.getFiles().sort((a, b) => a.path.localeCompare(b.path));
 		this.onSelect = onSelect;
-		this.setPlaceholder("Busca cualquier archivo del vault (.md, .pdf, .xlsx, .png, ...)...");
+		this.setPlaceholder("Search any file in your vault (.md, .pdf, .xlsx, .png, ...)...");
 		this.setInstructions([
-			{ command: "↑↓", purpose: "navegar" },
-			{ command: "↵", purpose: "insertar en la plantilla" },
-			{ command: "esc", purpose: "cancelar" },
+			{ command: "↑↓", purpose: "navigate" },
+			{ command: "↵", purpose: "select file" },
+			{ command: "esc", purpose: "cancel" },
 		]);
 	}
 
@@ -94,7 +94,7 @@ export class VaultFileSuggestModal extends FuzzySuggestModal<TFile> {
 		}
 		container.createSpan({
 			cls: "ftt-ext-badge",
-			text: file.extension ? `.${file.extension.toLowerCase()}` : "archivo",
+			text: file.extension ? `.${file.extension.toLowerCase()}` : "file",
 		});
 	}
 
@@ -142,13 +142,13 @@ export class RootFolderPromptModal extends Modal {
 				? "rename-root"
 				: "wrap";
 
-		const templateLabel = this.template.name.trim() || "(Sin nombre)";
-		contentEl.createEl("h3", { text: `Carpeta inicial para «${templateLabel}»` });
+		const templateLabel = this.template.name.trim() || "(Untitled)";
+		contentEl.createEl("h3", { text: `Initial folder for "${templateLabel}"` });
 
 		const descText =
 			effectiveAction === "rename-root"
-				? `Escribe el nombre para reemplazar la carpeta raíz «${parsed.roots[0].name}», o crea el árbol directamente en la carpeta seleccionada.`
-				: "Escribe el nombre de la nueva carpeta inicial que contendrá toda la plantilla, o créala directamente en la carpeta seleccionada.";
+				? `Enter a name to replace the root folder "${parsed.roots[0].name}", or create the tree directly inside the selected folder.`
+				: "Enter a name for the new initial folder that will contain the entire template, or create it directly inside the selected folder.";
 
 		contentEl.createEl("p", {
 			cls: "ftt-prompt-desc",
@@ -158,14 +158,14 @@ export class RootFolderPromptModal extends Modal {
 		const field = contentEl.createDiv({ cls: "ftt-prompt-field" });
 		field.createEl("label", {
 			cls: "ftt-col-label",
-			text: "Nombre de la carpeta inicial",
+			text: "Initial folder name",
 		});
 
 		this.inputEl = field.createEl("input", {
 			cls: "ftt-prompt-input",
 			type: "text",
 			attr: {
-				placeholder: hasSingleFolderRoot ? parsed.roots[0].name : "Nombre de la carpeta",
+				placeholder: hasSingleFolderRoot ? parsed.roots[0].name : "Folder name",
 			},
 		});
 
@@ -179,18 +179,18 @@ export class RootFolderPromptModal extends Modal {
 		const buttons = contentEl.createDiv({ cls: "ftt-prompt-buttons" });
 
 		const directBtn = buttons.createEl("button", {
-			text: "Crear directo aquí",
+			text: "Create directly here",
 			attr: { type: "button" },
 		});
 
 		const cancelBtn = buttons.createEl("button", {
-			text: "Cancelar",
+			text: "Cancel",
 			attr: { type: "button" },
 		});
 
 		this.confirmBtn = buttons.createEl("button", {
 			cls: "mod-cta",
-			text: "Crear",
+			text: "Create",
 			attr: { type: "button" },
 		});
 
@@ -201,7 +201,7 @@ export class RootFolderPromptModal extends Modal {
 			const value = this.inputEl.value.trim();
 			if (!value) {
 				this.errorEl.setText("");
-				this.previewEl.setText(`Se creará en: ${basePath}<nombre>/`);
+				this.previewEl.setText(`Will create in: ${basePath}<name>/`);
 				this.confirmBtn.disabled = true;
 				return;
 			}
@@ -213,7 +213,7 @@ export class RootFolderPromptModal extends Modal {
 				return;
 			}
 			this.errorEl.setText("");
-			this.previewEl.setText(`Se creará en: ${basePath}${value}/`);
+			this.previewEl.setText(`Will create in: ${basePath}${value}/`);
 			this.confirmBtn.disabled = false;
 		};
 
