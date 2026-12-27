@@ -252,6 +252,14 @@
 	flex-shrink: 0;
 }
 
+.ftt-actions-divider {
+	width: 1px;
+	height: 14px;
+	background-color: var(--background-modifier-border);
+	margin: 0 0.2rem;
+	flex-shrink: 0;
+}
+
 .ftt-icon-btn {
 	display: inline-flex;
 	align-items: center;

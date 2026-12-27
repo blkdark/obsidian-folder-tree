@@ -491,7 +491,12 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 				return;
 			}
 
-			const renderNodeList = (list: VisualNode[], parentContainer: HTMLElement, depth: number) => {
+			const renderNodeList = (
+				list: VisualNode[],
+				parentContainer: HTMLElement,
+				depth: number,
+				parentInfo: { list: VisualNode[]; index: number } | null
+			) => {
 				list.forEach((node, idx) => {
 					const itemEl = parentContainer.createDiv({ cls: "ftt-tree-item" });
 					const rowEl = itemEl.createDiv({ cls: `ftt-tree-row is-${node.kind}` });
@@ -668,7 +673,44 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 								}).open();
 							}
 						);
+
+						rowActions.createSpan({ cls: "ftt-actions-divider" });
 					}
+
+					const outdentBtn = createIconButton(
+						rowActions,
+						"arrow-left",
+						parentInfo ? "Move out (left)" : "Already at root level",
+						() => {
+							if (parentInfo) {
+								const [moved] = list.splice(idx, 1);
+								parentInfo.list.splice(parentInfo.index + 1, 0, moved);
+								persistVisualNodes();
+								renderVisualEditor();
+							}
+						}
+					);
+					outdentBtn.disabled = !parentInfo;
+
+					const prevSibling = idx > 0 ? list[idx - 1] : null;
+					const canIndent = prevSibling !== null && prevSibling.kind === "folder";
+					const indentBtn = createIconButton(
+						rowActions,
+						"arrow-right",
+						canIndent
+							? `Move inside "${prevSibling.name.trim() || "previous folder"}" (right)`
+							: "Cannot move right (needs a folder directly above)",
+						() => {
+							if (prevSibling && prevSibling.kind === "folder") {
+								const [moved] = list.splice(idx, 1);
+								prevSibling.collapsed = false;
+								prevSibling.children.push(moved);
+								persistVisualNodes();
+								renderVisualEditor();
+							}
+						}
+					);
+					indentBtn.disabled = !canIndent;
 
 					const moveUpBtn = createIconButton(rowActions, "arrow-up", "Move up", () => {
 						if (idx > 0) {
@@ -710,12 +752,12 @@ export class FolderTreeSettingTab extends PluginSettingTab {
 
 					if (node.kind === "folder" && node.children.length > 0 && !node.collapsed) {
 						const childrenEl = itemEl.createDiv({ cls: "ftt-tree-children" });
-						renderNodeList(node.children, childrenEl, depth + 1);
+						renderNodeList(node.children, childrenEl, depth + 1, { list, index: idx });
 					}
 				});
 			};
 
-			renderNodeList(visualNodes, treeEl, 0);
+			renderNodeList(visualNodes, treeEl, 0, null);
 			updateVisualMeta();
 		};
 
